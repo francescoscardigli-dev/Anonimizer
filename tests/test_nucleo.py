@@ -5,7 +5,7 @@ import pytest
 from anonimizza import cli, flusso, vault
 from anonimizza.controllo import controlla_fughe
 from anonimizza.dizionario import carica_dizionario
-from anonimizza.mascheratore import Mascheratore, smaschera, trova_segnaposto_alterati
+from anonimizza.mascheratore import Mascheratore, correggi_segnaposto, smaschera, trova_segnaposto_alterati
 
 from conftest import PASSWORD, RADICE
 
@@ -99,3 +99,35 @@ def test_cli_completa(campioni, base, monkeypatch, capsys):
     sporco.write_text("Riunione con Mario Rossi", encoding="utf-8")
     assert cli.main(["--base", str(base), "verifica", str(sporco), "--commessa", "esempio"]) == 2
     assert cli.main(["--base", str(base), "maschera", "x.xls", "--commessa", "esempio"]) == 1
+
+
+def test_correzione_segnaposto():
+    mappa = {"[[CLIENTE_1]]": "Acme", "[[CLIENTE_1_V2]]": "ACME", "[[PARTITA_IVA_1]]": "12345678903"}
+    testo = "[[cliente_1]], [CLIENTE_1], [[CLIENTE 01 V2]], [[partita iva 1]], [[CLIENTE_1]], [[cliente_3]]"
+    corretto, corretti, non_corretti = correggi_segnaposto(testo, mappa)
+    assert corretto == "[[CLIENTE_1]], [[CLIENTE_1]], [[CLIENTE_1_V2]], [[PARTITA_IVA_1]], [[CLIENTE_1]], [[cliente_3]]"
+    assert corretti == {
+        "[[cliente_1]]": "[[CLIENTE_1]]",
+        "[CLIENTE_1]": "[[CLIENTE_1]]",
+        "[[CLIENTE 01 V2]]": "[[CLIENTE_1_V2]]",
+        "[[partita iva 1]]": "[[PARTITA_IVA_1]]",
+    }
+    assert non_corretti == {"[[cliente_3]]"}
+
+
+@pytest.mark.parametrize(
+    "testo,mascherato",
+    [
+        ("Importo 345.678.901 euro", False),  # puntini e nessun contesto: e' un importo
+        ("tel. 345.678.901", True),
+        ("Contatto: 347.12.34.567", True),
+        ("cell 333-1234567", True),
+        ("333-1234567 da solo", False),
+        ("333 1234567", True),  # formato tipico di cellulare: sempre
+        ("333 123 4567", True),
+        ("02 1234 5678", True),  # fisso: sempre
+        ("+39 345.678.9012", True),  # prefisso internazionale: sempre
+    ],
+)
+def test_telefono_con_contesto(diz, testo, mascherato):
+    assert ("[[TELEFONO_" in Mascheratore(diz).maschera_testo(testo)) is mascherato

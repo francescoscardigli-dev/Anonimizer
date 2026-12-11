@@ -76,6 +76,7 @@ def _modifica_come_claude(dati):
     celle["B6"]["valore"] = "Ispezione approfondita caldaia [[CLIENTE_1_V2]]"
     celle["F6"]["valore"] = "=D6*E6*1.1"  # cella "master" della formula condivisa
     celle["F13"]["valore"] = "=SUM(F6:F12)"
+    celle["B7"]["valore"] = celle["B7"]["valore"].replace("[[IMPIANTO_1_V2]]", "[[ impianto 1 v2 ]]")
     foglio["celle"] = [c for c in foglio["celle"] if c["cella"] != "A17"]
     foglio["celle"] += [
         {"cella": "A12", "valore": "V07"},
@@ -94,6 +95,7 @@ def test_round_trip_con_modifiche(campioni, base):
     # Svuotando A17 sparisce l'unico [[CLIENTE_1_V3]] ("Acme Energia"): e' giusto che il report lo segnali
     assert rr.report.segnaposto_spariti == {"[[CLIENTE_1_V3]]"}
     assert not rr.report.anomalie and not rr.report.segnaposto_sconosciuti, rr.report.testo()
+    assert rr.report.segnaposto_corretti == {"[[ impianto 1 v2 ]]": "[[IMPIANTO_1_V2]]"}
     assert len(rr.report.modificati) == 4 and len(rr.report.aggiunti) == 5 and len(rr.report.eliminati) == 1
 
     prodotto = rr.file_prodotti[0]
@@ -150,12 +152,16 @@ def test_anomalie_segnaposto(campioni, base):
     dati = json.loads(r.file_pulito.read_text(encoding="utf-8"))
     celle = {c["cella"]: c for c in dati["fogli"][0]["celle"]}
     celle["A1"]["valore"] = "Stima dei costi - [[CLIENTE_9]]"  # inventato
-    celle["A2"]["valore"] = "Sito: [[sito_1]] - impianto [[IMPIANTO_1]]"  # storpiato: SITO_1 sparisce
+    celle["A2"]["valore"] = "Sito: [[sito_1]] - impianto [IMPIANTO_1]"  # storpiati ma correggibili
+    celle["A3"]["valore"] = "Redatta da: [[persona_7]] ([[EMAIL_1]])"  # storpiato, PERSONA_7 non esiste
     rr = flusso.ricostruisci(_scrivi_risposta(base, dati), r.sessione, PASSWORD, base=base)
     assert rr.report.ha_anomalie()
     assert "[[CLIENTE_9]]" in rr.report.segnaposto_sconosciuti
-    assert rr.report.segnaposto_spariti == {"[[SITO_1]]"}
-    assert "[[sito_1]]" in rr.report.segnaposto_alterati
+    assert rr.report.segnaposto_corretti == {"[[sito_1]]": "[[SITO_1]]", "[IMPIANTO_1]": "[[IMPIANTO_1]]"}
+    assert rr.report.segnaposto_alterati == {"[[persona_7]]"}
+    assert rr.report.segnaposto_spariti == {"[[PERSONA_1]]"}  # era solo in A3
+    ws = openpyxl.load_workbook(rr.file_prodotti[0])[FOGLIO]
+    assert ws["A2"].value == "Sito: Centrale di Borgo Fittizio - impianto Turbogas TG-7"
     assert "DA_VERIFICARE" in rr.file_prodotti[0].name
     assert "ATTENZIONE" in rr.file_report.read_text(encoding="utf-8")
 

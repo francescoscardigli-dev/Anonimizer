@@ -13,7 +13,8 @@ class Report:
     segnaposto_attesi: set[str] = field(default_factory=set)
     segnaposto_ritrovati: set[str] = field(default_factory=set)
     segnaposto_sconosciuti: set[str] = field(default_factory=set)
-    segnaposto_alterati: set[str] = field(default_factory=set)
+    segnaposto_alterati: set[str] = field(default_factory=set)  # storpiati non correggibili
+    segnaposto_corretti: dict[str, str] = field(default_factory=dict)  # storpiato -> corretto
     modificati: list[str] = field(default_factory=list)
     aggiunti: list[str] = field(default_factory=list)
     eliminati: list[str] = field(default_factory=list)
@@ -60,7 +61,13 @@ class Report:
 
         elenco("spariti", self.segnaposto_spariti, "presenti nel file pulito, assenti nella risposta")
         elenco("sconosciuti", self.segnaposto_sconosciuti, "inventati da Claude: lasciati come sono")
-        elenco("alterati", self.segnaposto_alterati, "scritti in modo diverso: lasciati come sono")
+        elenco("alterati", self.segnaposto_alterati, "scritti male e non correggibili: lasciati come sono")
+        r.append(
+            f"  corretti automaticamente: {len(self.segnaposto_corretti)}"
+            + ("  (scritti male da Claude, forma corretta certa)" if self.segnaposto_corretti else "")
+        )
+        for storpiato, corretto in sorted(self.segnaposto_corretti.items()):
+            r.append(f"      - {storpiato} -> {corretto}")
 
         r += ["", f"MODIFICHE ({self.unita})"]
         for titolo, voci in (

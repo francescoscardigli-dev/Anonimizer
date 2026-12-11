@@ -100,6 +100,13 @@ regole:
   documento, numeri d'ordine. Nel YAML si possono modificare, disattivare
   (`attiva: false`) o aggiungere. Se il pattern contiene un gruppo
   `(?P<valore>...)` si maschera solo quella parte (es. il numero dopo "OdA").
+- **Telefoni e parole di contesto**: i numeri fissi (0...), quelli con +39/00 e
+  i cellulari nei formati tipici (`333 1234567`, `333 123 4567`) si mascherano
+  sempre. Un numero che inizia con 3 scritto con punti o trattini (es.
+  `345.678.901`) potrebbe essere un importo: si maschera solo se nei 30
+  caratteri prima c'è una parola come "tel.", "cell.", "fax", "contatto". Le
+  parole si possono cambiare nel YAML (`contesto`, `finestra`), anche per le
+  regole nuove.
 
 > ⚠ I dizionari veri contengono nomi reali: sono esclusi da git (`.gitignore`)
 > e devono restare solo sul tuo PC.
@@ -144,8 +151,13 @@ Produce `output\<sessione>\<nome_originale>_rielaborato.xlsx` (o `.docx`) e
 
 - segnaposto attesi e ritrovati;
 - segnaposto **spariti** (presenti nel file pulito ma non nella risposta);
-- segnaposto **sconosciuti** (inventati da Claude) e **alterati** (es.
-  `[[cliente_1]]`, `[CLIENTE_1]`), lasciati come sono nel documento;
+- segnaposto **corretti automaticamente**: se Claude scrive `[[cliente_1]]`,
+  `[CLIENTE_1]` o `[[CLIENTE 01]]` e `[[CLIENTE_1]]` esiste nella sessione, la
+  forma viene corretta e il valore vero rimesso (la correzione è elencata nel
+  report, ma non è un'anomalia);
+- segnaposto **sconosciuti** (inventati da Claude) e **alterati** non
+  correggibili (es. `[[cliente_9]]` quando `[[CLIENTE_9]]` non esiste), lasciati
+  come sono nel documento;
 - celle o paragrafi modificati, aggiunti ed eliminati.
 
 Se ci sono anomalie il file viene prodotto comunque, ma con il nome

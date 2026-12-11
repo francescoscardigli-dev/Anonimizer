@@ -76,6 +76,9 @@ altri con `;`, `&&` o `|`.
    ```
    Il JSON contiene `esito` (`ok` o `anomalie`), `file_prodotti` e `report`
    (il report e' mascherato, puoi leggerlo).
+   - I segnaposto scritti male ma riconoscibili (es. `[[cliente_1]]`) vengono
+     corretti dal tool e compaiono in "corretti automaticamente": non sono
+     anomalie, ma cerca di non ripetere l'errore.
    - Con anomalie dovute a un tuo errore (segnaposto alterati o inventati, ID di
      blocchi sbagliati, JSON incompleto), correggi `risposta.*` e rilancia
      `ricostruisci`: il file viene rigenerato.

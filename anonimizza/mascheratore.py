@@ -207,13 +207,49 @@ def trova_segnaposto(testo: str) -> set[str]:
     return {m.group(0) for m in RE_SEGNAPOSTO.finditer(testo)}
 
 
+def _regex_sospetti(categorie: set[str]) -> re.Pattern:
+    """Segnaposto scritti male: minuscole, spazi, trattini, parentesi singole,
+    zeri iniziali ("[[cliente_1]]", "[CLIENTE_1]", "[[ CLIENTE 01 V2 ]]")."""
+    alternative = sorted(categorie, key=len, reverse=True)
+    cat = "|".join(r"[\s_-]*".join(re.escape(p) for p in c.split("_")) for c in alternative)
+    return re.compile(
+        rf"\[{{1,2}}\s*(?P<cat>{cat})[\s_-]*(?P<n>\d+)(?:[\s_-]*V(?P<v>\d+))?\s*\]{{1,2}}",
+        re.IGNORECASE,
+    )
+
+
+def correggi_segnaposto(testo: str, mappa: dict[str, str]) -> tuple[str, dict[str, str], set[str]]:
+    """Corregge i segnaposto storpiati da Claude quando la correzione e' certa,
+    cioe' quando la forma corretta esiste nella tabella della sessione.
+
+    Restituisce (testo corretto, {storpiato: corretto}, storpiati non correggibili).
+    """
+    categorie = {RE_SEGNAPOSTO.match(s).group(1) for s in mappa if RE_SEGNAPOSTO.match(s)}
+    if not categorie:
+        return testo, {}, set()
+    compatte = {re.sub(r"[^A-Z0-9]", "", c): c for c in categorie}
+    corretti: dict[str, str] = {}
+    non_corretti: set[str] = set()
+
+    def sostituisci(m: re.Match) -> str:
+        trovato = m.group(0)
+        if RE_SEGNAPOSTO.fullmatch(trovato):
+            return trovato  # gia' corretto
+        cat = compatte[re.sub(r"[^A-Za-z0-9]", "", m.group("cat")).upper()]
+        corretto = f"[[{cat}_{int(m.group('n'))}" + (f"_V{int(m.group('v'))}" if m.group("v") else "") + "]]"
+        if corretto in mappa:
+            corretti[trovato] = corretto
+            return corretto
+        non_corretti.add(trovato)
+        return trovato
+
+    return _regex_sospetti(categorie).sub(sostituisci, testo), corretti, non_corretti
+
+
 def trova_segnaposto_alterati(testo: str, categorie: set[str]) -> set[str]:
-    """Segnaposto storpiati da Claude: minuscole, spazi, parentesi singole..."""
+    """Segnaposto storpiati presenti nel testo (senza correggerli)."""
     if not categorie:
         return set()
-    cat = "|".join(sorted((re.escape(c) for c in categorie), key=len, reverse=True))
-    sospetti = re.compile(
-        rf"\[{{1,2}}\s*(?:{cat})[\s_-]*\d+(?:[\s_-]*V\d+)?\s*\]{{1,2}}", re.IGNORECASE
-    )
-    validi = {m.group(0) for m in RE_SEGNAPOSTO.finditer(testo)}
-    return {m.group(0) for m in sospetti.finditer(testo) if m.group(0) not in validi}
+    return {
+        m.group(0) for m in _regex_sospetti(categorie).finditer(testo) if not RE_SEGNAPOSTO.fullmatch(m.group(0))
+    }

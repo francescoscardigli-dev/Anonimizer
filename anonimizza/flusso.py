@@ -17,7 +17,7 @@ from . import controllo, vault
 from .dizionario import carica_dizionario
 from .formati import excel, pdf, word
 from .istruzioni import istruzioni
-from .mascheratore import Mascheratore, trova_segnaposto, trova_segnaposto_alterati, RE_SEGNAPOSTO
+from .mascheratore import Mascheratore, correggi_segnaposto, trova_segnaposto
 from .report import Report
 
 FORMATI = {".xlsx": "excel", ".xlsm": "excel", ".docx": "word", ".pdf": "pdf"}
@@ -161,12 +161,15 @@ def ricostruisci(file_risposta, sessione: str, password: str, base: Path = Path(
 
     # --- controllo dei segnaposto (comune a tutti i formati)
     report = Report(sessione=sessione)
+    # Segnaposto storpiati da Claude ([[cliente_1]], [CLIENTE_1], ...): si
+    # correggono se la forma giusta esiste nella sessione, gli altri si segnalano.
+    risposta_testo, report.segnaposto_corretti, report.segnaposto_alterati = correggi_segnaposto(
+        risposta_testo, mappa
+    )
     testo_baseline = json.dumps(baseline, ensure_ascii=False) if isinstance(baseline, dict) else baseline
     report.segnaposto_attesi = trova_segnaposto(testo_baseline)
     report.segnaposto_ritrovati = trova_segnaposto(risposta_testo)
     report.segnaposto_sconosciuti = {s for s in report.segnaposto_ritrovati if s not in mappa}
-    categorie = {RE_SEGNAPOSTO.match(s).group(1) for s in mappa}
-    report.segnaposto_alterati = trova_segnaposto_alterati(risposta_testo, categorie)
 
     nome = Path(dati["nome_originale"])
     cartella = cartella_out / sessione

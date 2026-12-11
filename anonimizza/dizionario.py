@@ -85,11 +85,22 @@ REGOLE_PREDEFINITE: dict[str, dict] = {
     "TELEFONO": {
         # Numeri italiani (fissi 0..., cellulari 3...) con o senza +39, oppure
         # numeri internazionali con il "+". Esclude le date (01-02-2026).
+        # Un numero che inizia con 3 e ha punti o trattini (es. 345.678.901)
+        # potrebbe essere un importo: si maschera solo se vicino c'e' una parola
+        # di contesto ("tel.", "cell.", ...). I numeri con +, 00 o 0 iniziale e
+        # i cellulari scritti nei formati tipici (333 1234567, 333 123 4567)
+        # si mascherano sempre.
         "pattern": (
             r"(?<![\w+])(?!\d{1,2}[-./ ]\d{1,2}[-./ ]\d{2,4}(?!\d))"
             r"(?:(?:(?:\+|00)39[ ]?)?(?:0\d{1,3}|3\d{2})(?:[ .-]?\d){5,8}"
             r"|\+\d{1,3}[ .-]?\d{2,4}(?:[ .-]?\d{2,4}){1,4})(?![\d])"
         ),
+        "contesto": [
+            "tel", "telefono", "telefonico", "cell", "cellulare", "mobile", "fax", "phone",
+            "recapito", "recapiti", "contatto", "contatti", "chiamare", "whatsapp", "numero verde",
+        ],
+        "finestra": 30,
+        "senza_contesto_se": r"(?:\+|00|0)\d.*|3\d{2}(?: ?\d{6,7}| \d{3} \d{3,4})",
     },
 }
 
@@ -123,6 +134,19 @@ class Regola:
     regex: re.Pattern
     validatore: str | None = None
     anche_numeri: bool = False
+    # Parole di contesto: se indicate, un valore trovato si accetta solo se una
+    # di queste parole compare nei "finestra" caratteri prima, a meno che il
+    # valore corrisponda per intero a "senza_contesto_se".
+    contesto: re.Pattern | None = None
+    finestra: int = 30
+    senza_contesto_se: re.Pattern | None = None
+
+    def _contesto_ok(self, testo: str, inizio: int, fine: int) -> bool:
+        if self.contesto is None:
+            return True
+        if self.senza_contesto_se is not None and self.senza_contesto_se.fullmatch(testo[inizio:fine]):
+            return True
+        return self.contesto.search(testo[max(0, inizio - self.finestra) : inizio]) is not None
 
     def trova(self, testo: str):
         """Restituisce (inizio, fine) delle parti da mascherare, gia' validate."""
@@ -134,6 +158,8 @@ class Regola:
             if inizio == fine:
                 continue
             if self.validatore and not VALIDATORI[self.validatore](testo[inizio:fine]):
+                continue
+            if not self._contesto_ok(testo, inizio, fine):
                 continue
             yield inizio, fine
 
@@ -225,12 +251,19 @@ def carica_dizionario(cartella_dizionari: Path, commessa: str | None) -> Diziona
         # comunque tolleranti: i codici fiscali si scrivono anche in minuscolo.
         if nome == "CODICE_FISCALE":
             flag = re.IGNORECASE
+        contesto = None
+        if r.get("contesto"):
+            parole = "|".join(re.escape(str(p)).replace(r"\ ", r"\s+") for p in r["contesto"])
+            contesto = re.compile(rf"(?<!\w)(?:{parole})(?!\w)", re.IGNORECASE)
         regole.append(
             Regola(
                 categoria=nome,
                 regex=re.compile(r["pattern"], flag),
                 validatore=r.get("validatore"),
                 anche_numeri=bool(r.get("anche_numeri", False)),
+                contesto=contesto,
+                finestra=int(r.get("finestra", 30)),
+                senza_contesto_se=re.compile(r["senza_contesto_se"]) if r.get("senza_contesto_se") else None,
             )
         )
 
