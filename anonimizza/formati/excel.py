@@ -144,7 +144,9 @@ def estrai(percorso, mascheratore: Mascheratore, intervalli: list[Intervallo], f
                 v = v.text if v.text.startswith("=") else "=" + v.text
             if cell.data_type == "f":
                 if not isinstance(v, str):  # tabelle dati e casi esotici: non estratti
-                    avvisi.append(f"{ws.title}!{coord}: formula di tipo non gestito, lasciata invariata.")
+                    avvisi.append(
+                        f"{mascheratore.maschera_testo(ws.title)}!{coord}: formula di tipo non gestito, lasciata invariata."
+                    )
                     continue
                 voce = {"cella": coord, "valore": mascheratore.maschera_formula(v), "formula": True}
                 if wb_valori is not None:
@@ -481,12 +483,12 @@ def ricostruisci(
     scalati_presenti = {i.foglio for i in intervalli}
 
     for foglio, celle in modifiche.items():
+        nome_mascherato = next(n for n in base if smaschera(n, mappa) == foglio)
         if foglio not in percorsi:
-            report.anomalie.append(f"Foglio {foglio!r} non trovato nel file originale.")
+            report.anomalie.append(f"Foglio {nome_mascherato!r} non trovato nel file originale.")
             continue
         radice = pacchetto.xml(percorsi[foglio])
         sheet_data = radice.find(_q("sheetData"))
-        nome_mascherato = next(n for n in base if smaschera(n, mappa) == foglio)
         formule_originali = {
             cella: smaschera(v["valore"], mappa)[1:]
             for cella, v in base[nome_mascherato].items()
@@ -500,7 +502,9 @@ def ricostruisci(
             if voce is None:
                 _imposta_cella(c, "vuoto", None)
                 continue
-            tipo, valore = _da_scrivere(voce, foglio, cella, mappa, fattore, intervalli, epoca, sconosciuti, report)
+            tipo, valore = _da_scrivere(
+                voce, foglio, cella, mappa, fattore, intervalli, epoca, sconosciuti, report, nome_mascherato
+            )
             if (
                 tipo == "n"
                 and foglio in scalati_presenti
@@ -508,7 +512,7 @@ def ricostruisci(
                 and cella not in base[nome_mascherato]
             ):
                 report.avvisi.append(
-                    f"{foglio}!{cella}: numero nuovo fuori dalle zone scalate. Se deriva da valori "
+                    f"{nome_mascherato}!{cella}: numero nuovo fuori dalle zone scalate. Se deriva da valori "
                     "scalati, e' ancora moltiplicato per il fattore segreto: controllalo."
                 )
             _imposta_cella(c, tipo, valore)
@@ -523,8 +527,9 @@ def _ordine_cella(cella: str):
     return riga, column_index_from_string(lettere)
 
 
-def _da_scrivere(voce, foglio, cella, mappa, fattore, intervalli, epoca, sconosciuti, report):
-    """Decide tipo e valore da scrivere nell'XML per una voce della risposta."""
+def _da_scrivere(voce, foglio, cella, mappa, fattore, intervalli, epoca, sconosciuti, report, etichetta):
+    """Decide tipo e valore da scrivere nell'XML per una voce della risposta.
+    Nel report si usa ``etichetta`` (nome del foglio mascherato), mai il nome vero."""
     v = voce.get("valore")
     if _e_formula(voce) and isinstance(v, str):
         testo = smaschera(v, mappa, sconosciuti)
@@ -539,7 +544,7 @@ def _da_scrivere(voce, foglio, cella, mappa, fattore, intervalli, epoca, sconosc
             v = round(v, 6)
         return "n", v
     if not isinstance(v, str):
-        report.anomalie.append(f"{foglio}!{cella}: valore di tipo non gestito {v!r}, scritto come testo.")
+        report.anomalie.append(f"{etichetta}!{cella}: valore di tipo non gestito {v!r}, scritto come testo.")
         return "s", json.dumps(v, ensure_ascii=False)
     tipo = voce.get("tipo")
     if tipo in ("data", "ora"):
@@ -548,7 +553,7 @@ def _da_scrivere(voce, foglio, cella, mappa, fattore, intervalli, epoca, sconosc
                 return "n", to_excel(time.fromisoformat(v))
             return "n", to_excel(datetime.fromisoformat(v), epoca)
         except ValueError:
-            report.anomalie.append(f"{foglio}!{cella}: data non valida {v!r}, scritta come testo.")
+            report.anomalie.append(f"{etichetta}!{cella}: data non valida {v!r}, scritta come testo.")
     testo = smaschera(v, mappa, sconosciuti)
     if tipo == "numero":
         try:

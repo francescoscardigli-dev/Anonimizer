@@ -162,6 +162,56 @@ anonimizza sessioni                                       :: elenca le sessioni 
 
 ---
 
+## Uso con Claude Code (Claude lancia il tool al posto tuo)
+
+Se avvii Claude Code nella cartella del progetto, sul tuo PC, puoi chiedere
+direttamente:
+
+> Rielabora `C:\commesse\0864\Stima costi.xlsx` della commessa 0864: aumenta del
+> 5% i prezzi unitari e aggiungi una riga "Oneri sicurezza" pari al 3% del totale.
+
+Claude segue la skill `.claude/skills/anonimizza/SKILL.md`:
+
+1. lancia `anonimizza --agente maschera ...`;
+2. legge **solo** `pulito.*` e `istruzioni_per_claude.txt`;
+3. fa il lavoro e scrive `output\<sessione>\risposta.json` (o `.md`);
+4. lancia `anonimizza --agente ricostruisci --sessione <id>`;
+5. ti indica il file prodotto e riassume il report, **senza aprire il file**.
+
+In modalità agente (`--agente`) il tool risponde in JSON, non chiede la
+password e non stampa mai valori veri: se il mascheramento si blocca per una
+fuga, indica solo la posizione e il motivo.
+
+### Configurazione (una volta sola)
+
+1. Installa il tool come descritto sopra, nella cartella del progetto.
+2. Imposta la password del vault come variabile d'ambiente dell'utente
+   Windows (PowerShell):
+   ```powershell
+   [Environment]::SetEnvironmentVariable("ANONIMIZZA_PASSWORD", "la-tua-password", "User")
+   ```
+   poi chiudi e riapri il terminale e Claude Code.
+3. Avvia Claude Code dalla cartella del progetto (`cd C:\...\Anonimizer` e poi
+   `claude`) e accetta la fiducia nella cartella: così vengono caricati la skill
+   e l'hook di protezione (`.claude/settings.json`). L'hook richiede che il
+   comando `python` sia disponibile.
+
+### Protezioni
+
+- L'**hook** `.claude/hooks/protezione.py` blocca a Claude: l'apertura di
+  documenti Office/PDF, della cartella `vault\`, dei dizionari veri, dei file
+  `*_rielaborato*`, la lettura della variabile con la password, le ricerche su
+  tutto il progetto e i comandi shell che citano queste cose. L'unica eccezione
+  è il comando `anonimizza` stesso, lanciato da solo.
+- È una protezione contro gli **errori**, non una barriera assoluta: chi ha
+  accesso al PC può aggirarla. Il vincolo principale resta la skill, che
+  vieta a Claude di aprire quei file.
+- Con la password salvata nella variabile d'ambiente, il vault protegge i dati
+  se la cartella esce dal PC (copia, backup, invio), ma non da chi usa il tuo
+  account Windows.
+
+---
+
 ## Formati
 
 ### Excel (.xlsx, .xlsm)
@@ -244,6 +294,7 @@ perché conterrebbe i valori veri.
 ## Struttura del progetto
 
 ```
+.claude/               skill e hook per Claude Code
 anonimizza/            codice
   cli.py               comandi da riga di comando
   flusso.py            maschera / ricostruisci / verifica

@@ -216,11 +216,13 @@ def imposta_testo_cella(cella, testo: str) -> None:
         cella._tc.remove(extra)
 
 
-def _imposta_stile(doc, paragrafo: Paragraph, nome: str, id_: str, report: Report) -> None:
+def _imposta_stile(doc, paragrafo: Paragraph, nome_mascherato: str, mappa, id_: str, report: Report) -> None:
     try:
-        paragrafo.style = doc.styles[nome]
+        paragrafo.style = doc.styles[smaschera(nome_mascherato, mappa)]
     except KeyError:
-        report.anomalie.append(f"{id_}: stile {nome!r} non presente nel documento, lasciato quello originale.")
+        report.anomalie.append(
+            f"{id_}: stile {nome_mascherato!r} non presente nel documento, lasciato quello originale."
+        )
 
 
 # =============================================================== ricostruzione
@@ -267,7 +269,7 @@ def ricostruisci(originale: bytes, baseline: str, risposta: str, mappa: dict[str
             report.modificati.append(id_)
     if nuovi:
         report.aggiunti.extend(
-            f"NUOVO dopo {a or 'inizio documento'}: {smaschera(t, mappa)[:50]!r}" for a, _s, t in nuovi
+            f"NUOVO dopo {a or 'inizio documento'}: {t[:50]!r}" for a, _s, t in nuovi
         )
 
     if not modifiche and not nuovi and not report.eliminati:
@@ -282,7 +284,7 @@ def ricostruisci(originale: bytes, baseline: str, risposta: str, mappa: dict[str
                 report.avvisi.append(f"{id_}: formattazione interna (grassetti, corsivi parziali...) semplificata.")
             imposta_testo(oggetto._p, testo)
             if stile:
-                _imposta_stile(doc, oggetto, smaschera(stile, mappa), id_, report)
+                _imposta_stile(doc, oggetto, stile, mappa, id_, report)
         else:
             imposta_testo_cella(oggetto, testo)
 
@@ -308,7 +310,7 @@ def ricostruisci(originale: bytes, baseline: str, risposta: str, mappa: dict[str
         for parte in [x.strip("\n") for x in re.split(r"\n\s*\n", testo) if x.strip()]:
             p = _nuovo_paragrafo(modello, smaschera(parte, mappa, sconosciuti), punto)
             if stile:
-                _imposta_stile(doc, Paragraph(p, doc._body), smaschera(stile, mappa), "NUOVO", report)
+                _imposta_stile(doc, Paragraph(p, doc._body), stile, mappa, "NUOVO", report)
             punto = p
         ultimo_inserito[ancora] = punto
     if provvisorio is not None:
