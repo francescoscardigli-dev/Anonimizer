@@ -60,7 +60,10 @@ Restituisci il documento COMPLETO nello stesso formato:
 - per eliminare un paragrafo togli il blocco intero (intestazione compresa);
 - per AGGIUNGERE un paragrafo nuovo scrivi un blocco con intestazione
   "### NUOVO" subito dopo il blocco dopo il quale va inserito (un blocco
-  "### NUOVO" per ogni paragrafo nuovo);
+  "### NUOVO" per ogni paragrafo nuovo). Il paragrafo nuovo prende lo stile
+  del precedente; per uno stile diverso, tra quelli gia' usati nel
+  documento, scrivi "### NUOVO · NomeStile";
+- per cambiare lo stile di un paragrafo cambia il nome dopo "·";
 - in una cella di tabella ogni riga di testo e' un paragrafo della cella;
 - non aggiungere tabelle nuove.
 """
