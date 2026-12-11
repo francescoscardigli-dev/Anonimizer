@@ -1,0 +1,47 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 552 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+60 780 Td
+(Verbale di riunione - Progetto Aurora) Tj T*
+() Tj T*
+(Data: 20/03/2026 - Luogo: Centrale di Borgo Fittizio) Tj T*
+(Presenti: Mario Rossi \(Ingegneria Esempio S.r.l.\), Giulia Bianchi \(Acme Energia S.p.A.\)) Tj T*
+() Tj T*
+(1. Avanzamento: completata l'ispezione del Turbogas TG-7.) Tj T*
+(2. Documenti: emessa la specifica 9999-PRC-EL-001-A.) Tj T*
+(3. Ordine: confermato OdA 4500123456.) Tj T*
+(4. Contatti: mario.rossi@ingegneria-esempio.it, tel. 333 123 4567.) Tj T*
+() Tj T*
+(Prossima riunione: 10/04/2026.) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000844 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+941
+%%EOF

@@ -1,0 +1,15 @@
+# Dati di lavoro: MAI su git
+output/
+vault/
+# I dizionari veri contengono nomi reali: resta versionato solo quello d'esempio
+dizionari/*.yaml
+!dizionari/esempio.yaml
+
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+pacchetti/

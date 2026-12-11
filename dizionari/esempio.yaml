@@ -1,0 +1,50 @@
+# Dizionario d'ESEMPIO, con dati completamente inventati.
+# Copialo in dizionari/<commessa>.yaml (es. dizionari/0864.yaml) e mettici i dati veri.
+# ATTENZIONE: i dizionari veri contengono nomi reali. Sono esclusi da git (.gitignore):
+# tienili solo sul tuo PC.
+#
+# Per ogni voce:
+#   valore:   la forma principale del nome
+#   varianti: altre forme dello stesso nome (sigle, abbreviazioni, ...)
+#   maiuscole_esatte: true  -> cerca solo con le maiuscole/minuscole indicate
+# Le maiuscole/minuscole NON contano (ACME = Acme = acme), tranne per le sigle
+# corte (fino a 3 lettere tutte maiuscole, es. "AE"), che si cercano esatte.
+# Ogni forma diversa trovata riceve un suo segnaposto ([[CLIENTE_1]],
+# [[CLIENTE_1_V2]], ...), cosi' in ricostruzione torna esattamente com'era.
+
+commessa: "esempio"
+
+voci:
+  CLIENTE:
+    - valore: "Acme Energia S.p.A."
+      varianti: ["Acme Energia", "Acme", "AE"]
+  SITO:
+    - valore: "Centrale di Borgo Fittizio"
+      varianti: ["Borgo Fittizio", "BF"]
+  IMPIANTO:
+    - valore: "Turbogas TG-7"
+      varianti: ["TG-7"]
+  PERSONA:
+    - valore: "Mario Rossi"
+      varianti: ["M. Rossi", "Rossi Mario", "ing. Rossi"]
+    - valore: "Giulia Bianchi"
+      varianti: ["G. Bianchi"]
+  SOCIETA:
+    - valore: "Ingegneria Esempio S.r.l."
+      varianti: ["Ingegneria Esempio", "IES"]
+  ALTRO:
+    - valore: "Progetto Aurora"
+
+# Regole regex. Quelle predefinite (EMAIL, IBAN, CODICE_DOC, ORDINE, PARTITA_IVA,
+# CODICE_FISCALE, TELEFONO) sono sempre attive: qui puoi modificarle,
+# disattivarle (attiva: false) o aggiungerne di nuove.
+# Se il pattern ha un gruppo (?P<valore>...), si maschera solo quella parte.
+regole:
+  CODICE_DOC:
+    # Formato d'esempio: 0864-PRC-EL-001-A  (commessa-tipo-disciplina-numero-revisione)
+    pattern: '\b\d{4}-[A-Z]{2,4}-[A-Z]{2}-\d{3}(?:-[A-Z0-9]{1,2})?\b'
+  ORDINE:
+    pattern: '\b(?:OdA|ODA|PO|[Oo]rdine)\s*(?:n\.|nr\.|n°|N°)?\s*(?P<valore>\d{6,12})\b'
+  # Esempio di regola nuova:
+  # MATRICOLA:
+  #   pattern: '\bMAT-\d{5}\b'
