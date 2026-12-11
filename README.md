@@ -108,6 +108,34 @@ regole:
   parole si possono cambiare nel YAML (`contesto`, `finestra`), anche per le
   regole nuove.
 
+### Controllare un dizionario
+
+```bat
+anonimizza controlla-dizionario --commessa 0864
+anonimizza controlla-dizionario --file C:\temp\da_copilot.yaml
+```
+
+Controlla il dizionario senza mascherare nessun documento:
+
+- **errori** (il dizionario non va usato): YAML non valido, chiavi ripetute nello
+  stesso blocco (YAML terrebbe solo l'ultima e le voci precedenti andrebbero
+  perse), espressioni regolari non valide, regole che non riconoscono i loro
+  `esempi_si` o che riconoscono i loro `esempi_no`;
+- **avvisi** (da controllare, possono essere voluti): campi sconosciuti (es.
+  `variante` invece di `varianti`), forme di 2 caratteri, parole comuni come
+  "Centrale" o "Impianto", numeri corti, la stessa forma in due voci diverse,
+  regole senza esempi o che trovano qualcosa in un normale testo tecnico.
+
+Per verificare le regole scritte nel YAML aggiungi esempi **inventati**:
+
+```yaml
+regole:
+  MATRICOLA:
+    pattern: '\bMAT-\d{5}\b'
+    esempi_si: ["MAT-12345", "MAT-00001"]
+    esempi_no: ["MAT-1", "MATERIALE 12345"]
+```
+
 > ⚠ I dizionari veri contengono nomi reali: sono esclusi da git (`.gitignore`)
 > e devono restare solo sul tuo PC.
 
@@ -170,6 +198,7 @@ schermo.
 anonimizza verifica output\<sessione>\pulito.json --commessa 0864
 anonimizza verifica qualsiasi_file.md --sessione <id>     :: usa anche la tabella della sessione
 anonimizza sessioni                                       :: elenca le sessioni nel vault
+anonimizza controlla-dizionario --commessa 0864           :: controlla il dizionario
 ```
 
 ---

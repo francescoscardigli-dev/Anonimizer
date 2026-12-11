@@ -140,6 +140,11 @@ class Regola:
     contesto: re.Pattern | None = None
     finestra: int = 30
     senza_contesto_se: re.Pattern | None = None
+    # Solo per "controlla-dizionario": regola scritta o modificata nel YAML,
+    # ed esempi che deve riconoscere (esempi_si) o ignorare (esempi_no).
+    personalizzata: bool = False
+    esempi_si: list[str] = field(default_factory=list)
+    esempi_no: list[str] = field(default_factory=list)
 
     def _contesto_ok(self, testo: str, inizio: int, fine: int) -> bool:
         if self.contesto is None:
@@ -174,8 +179,11 @@ class Dizionario:
 
 
 def _leggi_yaml(percorso: Path) -> dict:
-    with open(percorso, encoding="utf-8") as f:
-        dati = yaml.safe_load(f) or {}
+    try:
+        with open(percorso, encoding="utf-8") as f:
+            dati = yaml.safe_load(f) or {}
+    except yaml.YAMLError as e:
+        raise ValueError(f"Errore di formato YAML in {percorso}: {e}") from e
     if not isinstance(dati, dict):
         raise ValueError(f"Il dizionario {percorso} non ha la struttura attesa.")
     return dati
@@ -209,6 +217,19 @@ def carica_dizionario(cartella_dizionari: Path, commessa: str | None) -> Diziona
                 f"Dizionario non trovato: {percorso}. Crealo partendo da dizionari/esempio.yaml."
             )
         dati = _unisci(dati, _leggi_yaml(percorso))
+    return costruisci_dizionario(dati, commessa)
+
+
+def carica_dizionario_file(percorso: Path) -> Dizionario:
+    """Carica un singolo file YAML (senza comune.yaml), per controllarlo."""
+    dati = _unisci({"voci": {}, "regole": {}}, _leggi_yaml(Path(percorso)))
+    return costruisci_dizionario(dati, Path(percorso).stem)
+
+
+def costruisci_dizionario(dati: dict, commessa: str | None) -> Dizionario:
+    """Trasforma il contenuto YAML (gia' unito) in voci e regole."""
+    if not isinstance(dati.get("voci"), dict) or not isinstance(dati.get("regole"), dict):
+        raise ValueError("'voci' e 'regole' devono essere elenchi di categorie (nome: ...).")
 
     # --- voci ---
     voci: list[Voce] = []
@@ -216,26 +237,35 @@ def carica_dizionario(cartella_dizionari: Path, commessa: str | None) -> Diziona
         categoria = str(categoria).upper()
         if not _NOME_CATEGORIA.match(categoria):
             raise ValueError(f"Nome di categoria non valido: {categoria!r}")
+        if not isinstance(elenco, list):
+            raise ValueError(f"La categoria {categoria} deve contenere un elenco di voci (righe con '- ').")
         for i, elemento in enumerate(elenco, start=1):
             if isinstance(elemento, str):  # forma breve: solo il valore
                 elemento = {"valore": elemento}
-            if not elemento.get("valore"):
-                raise ValueError(f"Voce senza 'valore' nella categoria {categoria}")
+            if not isinstance(elemento, dict) or not elemento.get("valore"):
+                raise ValueError(f"Voce n. {i} senza 'valore' nella categoria {categoria}")
+            varianti = elemento.get("varianti") or []
+            if isinstance(varianti, str):  # una sola variante scritta senza [ ]
+                varianti = [varianti]
             voci.append(
                 Voce(
                     categoria=categoria,
                     indice=i,
                     valore=str(elemento["valore"]),
-                    varianti=[str(v) for v in (elemento.get("varianti") or [])],
+                    varianti=[str(v) for v in varianti],
                     maiuscole_esatte=bool(elemento.get("maiuscole_esatte", False)),
                 )
             )
 
     # --- regole: predefinite + quelle del YAML (che possono modificarle o aggiungerne) ---
     config = {nome: dict(r) for nome, r in REGOLE_PREDEFINITE.items()}
+    personalizzate = set()
     for nome, r in dati["regole"].items():
         nome = str(nome).upper()
+        if r is not None and not isinstance(r, dict):
+            raise ValueError(f"La regola {nome} deve avere dei campi (pattern: ...).")
         config[nome] = {**config.get(nome, {}), **(r or {})}
+        personalizzate.add(nome)
     regole: list[Regola] = []
     for nome, r in config.items():
         if r.get("attiva", True) is False:
@@ -255,15 +285,23 @@ def carica_dizionario(cartella_dizionari: Path, commessa: str | None) -> Diziona
         if r.get("contesto"):
             parole = "|".join(re.escape(str(p)).replace(r"\ ", r"\s+") for p in r["contesto"])
             contesto = re.compile(rf"(?<!\w)(?:{parole})(?!\w)", re.IGNORECASE)
+        try:
+            regex = re.compile(r["pattern"], flag)
+            senza_contesto = re.compile(r["senza_contesto_se"]) if r.get("senza_contesto_se") else None
+        except re.error as e:
+            raise ValueError(f"Espressione regolare non valida nella regola {nome}: {e}") from e
         regole.append(
             Regola(
                 categoria=nome,
-                regex=re.compile(r["pattern"], flag),
+                regex=regex,
                 validatore=r.get("validatore"),
                 anche_numeri=bool(r.get("anche_numeri", False)),
                 contesto=contesto,
                 finestra=int(r.get("finestra", 30)),
-                senza_contesto_se=re.compile(r["senza_contesto_se"]) if r.get("senza_contesto_se") else None,
+                senza_contesto_se=senza_contesto,
+                personalizzata=nome in personalizzate,
+                esempi_si=[str(x) for x in (r.get("esempi_si") or [])],
+                esempi_no=[str(x) for x in (r.get("esempi_no") or [])],
             )
         )
 

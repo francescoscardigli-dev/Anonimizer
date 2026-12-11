@@ -35,7 +35,10 @@ voci:
   ALTRO:
     - valore: "Progetto Aurora"
 
-# Regole regex. Quelle predefinite (EMAIL, IBAN, CODICE_DOC, ORDINE, PARTITA_IVA,
+# Regole regex. Per ogni regola scritta qui conviene indicare esempi INVENTATI da
+# riconoscere (esempi_si) e da ignorare (esempi_no): "anonimizza controlla-dizionario"
+# li usa per verificare la regola.
+# Quelle predefinite (EMAIL, IBAN, CODICE_DOC, ORDINE, PARTITA_IVA,
 # CODICE_FISCALE, TELEFONO) sono sempre attive: qui puoi modificarle,
 # disattivarle (attiva: false) o aggiungerne di nuove.
 # Se il pattern ha un gruppo (?P<valore>...), si maschera solo quella parte.
@@ -43,8 +46,13 @@ regole:
   CODICE_DOC:
     # Formato d'esempio: 0864-PRC-EL-001-A  (commessa-tipo-disciplina-numero-revisione)
     pattern: '\b\d{4}-[A-Z]{2,4}-[A-Z]{2}-\d{3}(?:-[A-Z0-9]{1,2})?\b'
+    # Esempi INVENTATI per verificare la regola con "anonimizza controlla-dizionario"
+    esempi_si: ["1234-PRC-EL-001-A", "5678-DWG-ME-014", "1111-SPEC-CI-200-B1"]
+    esempi_no: ["UNI-EN-ISO-9001", "rev. A del 15-03-2026", "1234-PRC"]
   ORDINE:
     pattern: '\b(?:OdA|ODA|PO|[Oo]rdine)\s*(?:n\.|nr\.|n°|N°)?\s*(?P<valore>\d{6,12})\b'
+    esempi_si: ["OdA 4500000001", "Ordine n. 123456", "PO 9900112233"]
+    esempi_no: ["ordine del giorno", "OdA del 15/03/2026", "Ordine 12"]
   # Parole di contesto: un valore trovato si maschera solo se una di queste parole
   # compare nei "finestra" caratteri prima, a meno che il valore corrisponda per
   # intero a "senza_contesto_se". La regola TELEFONO predefinita le usa gia'

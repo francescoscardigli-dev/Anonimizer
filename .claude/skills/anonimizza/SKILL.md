@@ -42,6 +42,14 @@ altri con `;`, `&&` o `|`.
    all'utente. Per un Excel con importi riservati chiedi se vuole scalare
    delle colonne (`--colonne-scalate "'Foglio'!E:E"`).
 
+   Prima di mascherare controlla il dizionario:
+   ```
+   anonimizza --agente controlla-dizionario --commessa <commessa>
+   ```
+   Con `"esito": "errori"` fermati e riferisci gli errori all'utente (sono
+   descritti senza valori: indicano categoria, numero della voce e riga).
+   Con `"esito": "avvisi"` riferiscili in breve e prosegui.
+
 2. **Maschera.**
    ```
    anonimizza --agente maschera "<percorso documento>" --commessa <commessa>

@@ -23,7 +23,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import flusso, vault
+from . import controlla_dizionario, flusso, vault
 
 
 class ErroreAgente(Exception):
@@ -168,6 +168,41 @@ def _cmd_verifica(a) -> int:
     return 2
 
 
+def _cmd_controlla_dizionario(a) -> int:
+    if not a.commessa and not a.file:
+        raise ValueError("Indica --commessa <nome> oppure --file <percorso.yaml>.")
+    e = controlla_dizionario.controlla(Path(a.base) / "dizionari", commessa=a.commessa, file=a.file)
+    codice = 1 if e.errori else 0
+    if a.agente:
+        _json({
+            "esito": "errori" if e.errori else ("avvisi" if e.avvisi else "ok"),
+            "errori": [p.sicuro for p in e.errori],
+            "avvisi": [p.sicuro for p in e.avvisi],
+            "riepilogo": e.riepilogo,
+        })
+        return codice
+    print(f"Dizionario: {e.percorso}\n")
+    if e.riepilogo:
+        r = e.riepilogo
+        voci = ", ".join(f"{c} {n}" for c, n in r["voci_per_categoria"].items()) or "nessuna"
+        print(f"Voci: {voci}  (forme in tutto: {r['forme_totali']})")
+        print(f"Regole personalizzate: {', '.join(r['regole_personalizzate']) or 'nessuna'}")
+        print(f"Regole attive: {', '.join(r['regole_attive'])}\n")
+    for titolo, elenco in (("ERRORI (da correggere)", e.errori), ("AVVISI (da controllare)", e.avvisi)):
+        if elenco:
+            print(f"{titolo}: {len(elenco)}")
+            for p in elenco:
+                print(f"  - {p.testo}")
+            print()
+    if e.errori:
+        print("Il dizionario ha errori: correggili prima di usarlo.")
+    elif e.avvisi:
+        print("Nessun errore. Controlla gli avvisi: possono essere voluti.")
+    else:
+        print("OK: nessun problema trovato.")
+    return codice
+
+
 def _cmd_sessioni(a) -> int:
     sessioni = vault.elenca_sessioni(Path(a.base) / "vault")
     if a.agente:
@@ -227,6 +262,11 @@ def crea_parser() -> argparse.ArgumentParser:
     v.add_argument("--commessa")
     v.add_argument("--sessione")
     v.set_defaults(funzione=_cmd_verifica)
+
+    c = sub.add_parser("controlla-dizionario", help="controlla un dizionario senza mascherare documenti")
+    c.add_argument("--commessa", help="controlla dizionari/<commessa>.yaml")
+    c.add_argument("--file", type=Path, help="controlla un file YAML in un altro percorso")
+    c.set_defaults(funzione=_cmd_controlla_dizionario)
 
     s = sub.add_parser("sessioni", help="elenca le sessioni nel vault")
     s.set_defaults(funzione=_cmd_sessioni)
